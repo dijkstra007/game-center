@@ -15,8 +15,19 @@ export function h(tag, props = {}, ...children) {
   return node;
 }
 
-/** A role card that shows its face only while it is held down. */
-export function roleCard({ role, mates }, onSeen = () => {}) {
+const matesLine = (role, mates) => role === 'wolf'
+  && h('span', { class: 'mates' }, mates.length ? `พวกเดียวกัน: ${mates.join(', ')}` : 'คุณเป็นหมาป่าตัวเดียว');
+
+/** A role in full view, for the shared screen while its owner holds it. */
+export function openCard({ role, mates }) {
+  const info = ROLES[role];
+  return h('div', { class: 'open-card', 'data-team': info.team },
+    h('span', { class: 'card-art', html: emblem(role) }),
+    h('span', { class: 'role-text' }, h('b', {}, info.name), h('span', {}, info.job), matesLine(role, mates)));
+}
+
+/** A role card that shows its face only while it is held down, for a phone left on the table. */
+export function roleCard({ role, mates }) {
   const info = ROLES[role];
   const face = h('span', { class: 'card-face', 'aria-live': 'polite' });
   const card = h('button', { type: 'button', class: 'role-card' },
@@ -30,9 +41,8 @@ export function roleCard({ role, mates }, onSeen = () => {}) {
       h('span', { class: 'card-art', html: emblem(role) }),
       h('b', {}, info.name),
       h('span', {}, info.job),
-      role === 'wolf' && h('span', { class: 'mates' }, mates.length ? `พวกเดียวกัน: ${mates.join(', ')}` : 'คุณเป็นหมาป่าตัวเดียว'),
+      matesLine(role, mates),
     ].filter(Boolean) : []));
-    if (on) onSeen();
   };
   card.addEventListener('pointerdown', (e) => { if (e.button === 0) { card.setPointerCapture(e.pointerId); show(true); } });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) card.addEventListener(type, () => show(false));

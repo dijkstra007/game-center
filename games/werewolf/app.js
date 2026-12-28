@@ -3,7 +3,7 @@ import * as G from './game.js';
 import { ROLES } from './game.js';
 import { encodeQr, qrToSvg } from './qr.js';
 import * as sound from './sound.js';
-import { h, roleCard } from './ui.js';
+import { h, openCard } from './ui.js';
 
 const GAME_KEY = 'werewolf-th:game';
 const SETUP_KEY = 'werewolf-th:setup';
@@ -434,15 +434,10 @@ function cardDialog(i) {
   const link = new URL(`role.html#${G.encodeCard(data)}`, location.href).href;
   const qr = h('div', { class: 'qr' },
     h('div', { html: qrToSvg(encodeQr(link), { label: 'คิวอาร์ไพ่ของผู้เล่นคนนี้' }) }),
-    h('p', {}, 'สแกนเพื่อดูไพ่บนโทรศัพท์ของตัวเอง ใครสแกนก็เห็นไพ่ใบนี้'));
-  const hereBtn = btn('ดูบนเครื่องนี้แทน', () => {
-    hereBtn.remove();
-    qr.replaceWith(roleCard(data, seen));
-  });
-  // A scan happens on another device, so the button is how the player says it worked.
+    h('p', {}, 'หรือสแกนเก็บไว้ดูบนโทรศัพท์ของตัวเอง'));
   const doneBtn = btn('เสร็จแล้ว', () => { seen(); $dialog.close(); }, { main: true });
   openDialog(h('h2', {}, `ไพ่ของ ${nameOf(i)}`), h('p', {}, 'ให้เจ้าของบ้านดูคนเดียว คนอื่นหันไปทางอื่น'),
-    qr, h('div', { class: 'row' }, hereBtn, doneBtn));
+    openCard(data), qr, h('div', { class: 'row' }, doneBtn));
 }
 
 function recapDialog() {
@@ -467,7 +462,7 @@ $('rulesBtn').addEventListener('click', () => {
   if (state?.phase === 'night' && !paused) { paused = true; enter(); }
   openDialog(h('h2', {}, 'วิธีเล่น'),
     h('ol', { class: 'rules' },
-      h('li', {}, h('b', {}, 'แจกไพ่'), 'แต่ละคนแตะบ้านตัวเอง แล้วสแกนคิวอาร์ไปดูไพ่ลับบนโทรศัพท์ หรือดูบนเครื่องนี้ก็ได้'),
+      h('li', {}, h('b', {}, 'แจกไพ่'), 'แต่ละคนแตะบ้านตัวเอง เห็นไพ่ลับทันที จะสแกนคิวอาร์เก็บไว้ดูบนโทรศัพท์ด้วยก็ได้'),
       h('li', {}, h('b', {}, 'กลางคืน'), 'วางเครื่องไว้กลางวงแล้วหลับตาทุกคน เครื่องเรียกทีละบทบาท คนที่ถูกเรียกลืมตา แตะเลือกบ้านบนจอ แล้วหลับตา'),
       h('li', {}, h('b', {}, 'กลางวัน'), 'ดูว่าใครตาย คุยกันหาหมาป่า แล้วชี้พร้อมกันเพื่อโหวตหนึ่งคนออก คนตายห้ามพูด'),
       h('li', {}, h('b', {}, 'จบเกม'), 'ชาวบ้านชนะเมื่อหมาป่าตายหมด หมาป่าชนะเมื่อเหลือจำนวนเท่ากับหรือมากกว่าคนอื่นที่เหลือ')),

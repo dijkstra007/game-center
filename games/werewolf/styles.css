@@ -180,9 +180,13 @@ dialog :focus-visible { outline-color: var(--ink) !important; }
 .role-card[data-team='wolf'] { background: #e85a45; color: var(--ink); }
 .card-art { flex: 0 1 140px; min-height: 60px; line-height: 0; }
 .card-art .emblem { height: 100%; }
-.mates { font-weight: 700; }
+.open-card { display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 12px 14px; border-radius: 18px; background: #a9dfe0; font-size: 15px; line-height: 1.4; }
+.open-card[data-team='wolf'] { background: #e85a45; }
+.open-card .card-art { flex: 0 0 68px; }
+.open-card b { font: 400 26px/1.4 var(--display); }
+.mates { display: block; font-weight: 700; }
 .qr { text-align: center; }
-.qr svg { margin-top: 14px; width: min(270px, 68vw); height: auto; border-radius: 10px; }
+dialog .qr svg { margin-top: 10px; width: min(220px, 56vw, 31dvh); height: auto; border-radius: 10px; }
 .rules, .recap { margin: 8px 0; list-style: none; }
 .rules li, .recap li { padding: 7px 0; }
 .rules b, .recap b { display: block; }
