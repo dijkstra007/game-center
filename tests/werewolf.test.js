@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import * as G from '../games/werewolf/game.js';
 
@@ -139,4 +140,11 @@ test('random games always end', () => {
       else s = G.vote(s, pick(alive));
     }
   }
+});
+
+test('every spoken line has a recording, and every role has its lines', () => {
+  const source = readFileSync(new URL('../games/werewolf/sound.js', import.meta.url), 'utf8');
+  const lines = [...source.match(/LINES = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  for (const id of lines) assert.ok(existsSync(new URL(`../games/werewolf/voice/${id}.mp3`, import.meta.url)), id);
+  for (const role of G.NIGHT_ORDER) assert.ok(lines.includes(role) && lines.includes(`${role}-close`), role);
 });

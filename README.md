@@ -7,7 +7,7 @@ One website to find and play all my browser games. Plain HTML, CSS and JavaScrip
 | Game | Where it lives |
 | --- | --- |
 | เกมสายลับ (Thai Codenames) | Its own repo, [codenames-th](https://github.com/dijkstra007/codenames-th). The site opens the published version, so updates there show up here by themselves. |
-| เกมหมาป่า (Thai Werewolf) | [games/werewolf](games/werewolf/). One shared screen, no server. The rules are in `game.js`, and `role.html` shows a player's card on their own phone. |
+| เกมหมาป่า (Thai Werewolf) | [games/werewolf](games/werewolf/). One shared screen, no server. The rules are in `game.js`, and `role.html` shows a player's card on their own phone. The night lines in `voice/` were made with ElevenLabs (voice: KhunArm). |
 
 ## Add a game
 

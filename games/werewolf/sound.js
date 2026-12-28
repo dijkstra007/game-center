@@ -1,51 +1,67 @@
-/** The narrator's voice, the night wind that hides taps, and a bell. */
+/** The narrator's recorded lines, the night wind that hides taps, and a bell. */
 
-const synth = window.speechSynthesis;
-let thai = null;
+/** One recording per line, voice/<id>.mp3. The names of players are only on screen. */
+export const LINES = [
+  'sleep', 'guard', 'guard-close', 'wolf', 'wolf-peace', 'wolf-close', 'witch', 'witch-close', 'seer', 'seer-close',
+  'dawn-death', 'dawn-none', 'time-up', 'win-village', 'win-wolf', 'win-none',
+];
+
+const Context = window.AudioContext || window.webkitAudioContext;
 let ctx = null;
 let wind = null;
+let files = null; // Promise of a Map from line to its bytes, then to its decoded sound.
+let working = Boolean(Context);
+let stop = () => {};
 
-function findVoice() {
-  thai = synth?.getVoices().find((v) => /^th\b/i.test(v.lang.replace('_', '-'))) ?? null;
+/** Fetches every line up front, so that a weak connection cannot stop the night. */
+export function loadVoice(onFail) {
+  if (!working) return;
+  files = Promise.all(LINES.map(async (id) => {
+    const response = await fetch(new URL(`voice/${id}.mp3`, import.meta.url));
+    if (!response.ok) throw new Error(`voice ${id}: ${response.status}`);
+    return [id, await response.arrayBuffer()];
+  })).then((entries) => new Map(entries));
+  files.catch(() => { working = false; onFail(); });
 }
 
-/** Calls back whenever the browser's list of voices changes; it loads late. */
-export function watchVoices(onChange) {
-  findVoice();
-  synth?.addEventListener?.('voiceschanged', () => {
-    const before = thai;
-    findVoice();
-    if (!before !== !thai) onChange();
-  });
-}
+/** False when the recordings did not load. Someone has to read the lines then. */
+export const hasVoice = () => working;
 
-export const hasThaiVoice = () => Boolean(thai);
-
-/** Resolves when the line has been read, or when it should have been. */
-export function say(text) {
-  if (!thai) return Promise.resolve();
-  return new Promise((resolve) => {
-    synth.cancel();
-    const line = new SpeechSynthesisUtterance(text);
-    line.voice = thai;
-    line.lang = thai.lang;
-    line.rate = 0.9;
-    const timeout = setTimeout(resolve, 4000 + text.length * 160);
-    line.onend = line.onerror = () => { clearTimeout(timeout); resolve(); };
-    say.current = line; // Chrome drops the events of a line that nothing holds.
-    synth.speak(line);
-  });
+/** Resolves when the line has been spoken, or was cut short by hush(). */
+export async function say(id) {
+  hush();
+  let cancelled = false;
+  stop = () => { cancelled = true; };
+  try {
+    const map = await files;
+    if (cancelled || !ctx || !map) return;
+    if (map.get(id) instanceof ArrayBuffer) map.set(id, await ctx.decodeAudioData(map.get(id).slice(0)));
+    if (cancelled) return;
+    const buffer = map.get(id);
+    await new Promise((resolve) => {
+      const source = new AudioBufferSourceNode(ctx, { buffer });
+      source.connect(ctx.destination);
+      // A phone call can freeze the sound; the timeout keeps the game going.
+      const timeout = setTimeout(resolve, buffer.duration * 1000 + 1500);
+      const finish = () => { clearTimeout(timeout); resolve(); };
+      source.onended = finish;
+      stop = () => { source.onended = null; source.stop(); finish(); };
+      source.start();
+    });
+  } catch { /* A broken recording must not end the night. */ }
 }
 
 export function hush() {
-  synth?.cancel();
+  stop();
+  stop = () => {};
 }
 
 /** Browsers allow sound only from a tap, so call this in a click handler. */
 export function unlock() {
-  const Audio = window.AudioContext || window.webkitAudioContext;
-  if (!Audio) return;
-  ctx ??= new Audio();
+  if (!Context) return;
+  // Without this, an iPhone on silent mode would play nothing.
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older Safari */ }
+  ctx ??= new Context();
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 

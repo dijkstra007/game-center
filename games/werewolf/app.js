@@ -57,7 +57,7 @@ let timer = { left: 0, endsAt: null };
 
 const saveSetup = () => store(SETUP_KEY, JSON.stringify(setup));
 const roles = () => setup.roles ?? G.recommendedRoles(setup.names.length);
-const auto = () => setup.voice && sound.hasThaiVoice();
+const auto = () => setup.voice && sound.hasVoice();
 const nameOf = (i) => state.players[i].name;
 const namesOf = (list) => list.map(nameOf).join(' และ ');
 const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -82,7 +82,7 @@ async function enter() {
 
   if (state.phase === 'night') {
     if (state.stage === 'result') return;
-    await sound.say(script());
+    await sound.say(lineId());
     if (!live()) return;
     const role = G.currentRole(state);
     if (state.stage === 'act') {
@@ -93,9 +93,9 @@ async function enter() {
     }
     if (live()) go(state.stage === 'act' ? G.closeEyes(state) : G.advanceNight(state));
   } else if (state.phase === 'report' && state.report.kind === 'dawn') {
-    sound.say(`เช้าแล้ว ทุกคนลืมตา ${reportTitle()}`);
+    sound.say(state.report.deaths.length ? 'dawn-death' : 'dawn-none');
   } else if (state.phase === 'over') {
-    sound.say(overTitle());
+    sound.say(`win-${state.winner}`);
   }
 }
 
@@ -108,13 +108,21 @@ const CALLS = {
   seer: 'ผู้หยั่งรู้ ลืมตา คืนนี้อยากส่องใคร',
 };
 
-/** The line that the voice, or the person reading, says now. */
+/** The line on screen, for the person reading. The recordings leave out the night's number. */
 function script() {
   if (state.stage === 'sleep') return `คืนที่ ${state.night} ทุกคนหลับตา`;
   const role = G.currentRole(state);
   if (state.stage === 'close') return `${ROLES[role].name} หลับตา`;
   if (role === 'wolf' && G.isPeaceNight(state)) return 'หมาป่า ลืมตา มองหาพวกของตัวเอง คืนนี้ยังไม่ล่า';
   return CALLS[role];
+}
+
+/** The recording of script(). */
+function lineId() {
+  if (state.stage === 'sleep') return 'sleep';
+  const role = G.currentRole(state);
+  if (state.stage === 'close') return `${role}-close`;
+  return role === 'wolf' && G.isPeaceNight(state) ? 'wolf-peace' : role;
 }
 
 function reportTitle() {
@@ -246,10 +254,10 @@ function setupScreen() {
           h('select', { id: 'minutes', 'data-key': 'minutes', onchange: (e) => change({ minutes: Number(e.target.value) }) },
             ...[[2, '2 นาที'], [3, '3 นาที'], [5, '5 นาที'], [8, '8 นาที'], [0, 'ไม่จับเวลา']].map(([v, t]) =>
               h('option', { value: v, selected: v === setup.minutes }, t)))),
-        sound.hasThaiVoice()
+        sound.hasVoice()
           ? option('voice', 'ให้เครื่องพูดนำตอนกลางคืน', setup.voice ? 'เล่นได้ทุกคน ไม่ต้องมีคนคุมเกม' : 'ให้คนหนึ่งไม่เล่น และเป็นคนอ่านบท')
-          : h('li', { class: 'warn' }, h('span', { class: 'role-text' }, h('b', {}, 'ต้องมีคนอ่านบทหนึ่งคน'), h('small', {}, 'เครื่องนี้ไม่มีเสียงพูดภาษาไทย ให้คนหนึ่งไม่เล่น และอ่านบทบนจอตอนกลางคืน')))),
-      sound.hasThaiVoice() && setup.voice && btn('ลองฟังเสียง', () => { sound.unlock(); sound.say('หมาป่า ลืมตา'); })),
+          : h('li', { class: 'warn' }, h('span', { class: 'role-text' }, h('b', {}, 'ต้องมีคนอ่านบทหนึ่งคน'), h('small', {}, 'โหลดเสียงพูดไม่สำเร็จ ลองรีเฟรชหน้านี้ หรือให้คนหนึ่งไม่เล่น และอ่านบทบนจอตอนกลางคืน')))),
+      sound.hasVoice() && setup.voice && btn('ลองฟังเสียง', () => { sound.unlock(); sound.say('wolf'); })),
   ), h('div', { class: 'actions' }, btn('แจกไพ่', () => {
     sound.unlock();
     paused = false;
@@ -375,7 +383,7 @@ setInterval(() => {
   if (left === 0) {
     timer = { left: 0, endsAt: null };
     sound.bell();
-    if (auto()) sound.say('หมดเวลา โหวตได้เลย');
+    if (auto()) sound.say('time-up');
     render();
     return;
   }
@@ -424,17 +432,17 @@ function cardDialog(i) {
   };
   const data = G.cardFor(state, i);
   const link = new URL(`role.html#${G.encodeCard(data)}`, location.href).href;
-  const qr = h('div', { class: 'qr' });
-  const card = roleCard(data, seen);
-  const qrBtn = btn('ดูบนโทรศัพท์ของตัวเอง', () => {
-    seen();
-    qrBtn.remove();
-    card.remove();
-    qr.append(h('div', { html: qrToSvg(encodeQr(link), { label: 'คิวอาร์ไพ่ของผู้เล่นคนนี้' }) }),
-      h('p', {}, 'ให้เจ้าของไพ่สแกนคนเดียว ใครสแกนก็เห็นไพ่ใบนี้'));
+  const qr = h('div', { class: 'qr' },
+    h('div', { html: qrToSvg(encodeQr(link), { label: 'คิวอาร์ไพ่ของผู้เล่นคนนี้' }) }),
+    h('p', {}, 'สแกนเพื่อดูไพ่บนโทรศัพท์ของตัวเอง ใครสแกนก็เห็นไพ่ใบนี้'));
+  const hereBtn = btn('ดูบนเครื่องนี้แทน', () => {
+    hereBtn.remove();
+    qr.replaceWith(roleCard(data, seen));
   });
-  openDialog(h('h2', {}, `ไพ่ของ ${nameOf(i)}`), h('p', {}, 'ส่งเครื่องให้เจ้าของบ้าน คนอื่นหันไปทางอื่น'),
-    card, qr, h('div', { class: 'row' }, qrBtn, closeButton('เสร็จแล้ว')));
+  // A scan happens on another device, so the button is how the player says it worked.
+  const doneBtn = btn('เสร็จแล้ว', () => { seen(); $dialog.close(); }, { main: true });
+  openDialog(h('h2', {}, `ไพ่ของ ${nameOf(i)}`), h('p', {}, 'ให้เจ้าของบ้านดูคนเดียว คนอื่นหันไปทางอื่น'),
+    qr, h('div', { class: 'row' }, hereBtn, doneBtn));
 }
 
 function recapDialog() {
@@ -459,7 +467,7 @@ $('rulesBtn').addEventListener('click', () => {
   if (state?.phase === 'night' && !paused) { paused = true; enter(); }
   openDialog(h('h2', {}, 'วิธีเล่น'),
     h('ol', { class: 'rules' },
-      h('li', {}, h('b', {}, 'แจกไพ่'), 'แต่ละคนแตะบ้านตัวเองเพื่อดูไพ่ลับ หรือสแกนคิวอาร์ไปดูบนโทรศัพท์'),
+      h('li', {}, h('b', {}, 'แจกไพ่'), 'แต่ละคนแตะบ้านตัวเอง แล้วสแกนคิวอาร์ไปดูไพ่ลับบนโทรศัพท์ หรือดูบนเครื่องนี้ก็ได้'),
       h('li', {}, h('b', {}, 'กลางคืน'), 'วางเครื่องไว้กลางวงแล้วหลับตาทุกคน เครื่องเรียกทีละบทบาท คนที่ถูกเรียกลืมตา แตะเลือกบ้านบนจอ แล้วหลับตา'),
       h('li', {}, h('b', {}, 'กลางวัน'), 'ดูว่าใครตาย คุยกันหาหมาป่า แล้วชี้พร้อมกันเพื่อโหวตหนึ่งคนออก คนตายห้ามพูด'),
       h('li', {}, h('b', {}, 'จบเกม'), 'ชาวบ้านชนะเมื่อหมาป่าตายหมด หมาป่าชนะเมื่อเหลือจำนวนเท่ากับหรือมากกว่าคนอื่นที่เหลือ')),
@@ -530,5 +538,5 @@ document.addEventListener('visibilitychange', () => {
 });
 
 $('scene').innerHTML = scene;
-sound.watchVoices(() => { if (!$dialog.open) enter(); });
+sound.loadVoice(() => { if (!$dialog.open) enter(); });
 enter();
