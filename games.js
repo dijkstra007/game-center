@@ -18,4 +18,14 @@ export const games = [
     cover: 'covers/codenames-th.jpg',
     notice: 'เกมสายลับ is an unofficial fan project, not affiliated with Czech Games Edition.',
   },
+  {
+    id: 'werewolf',
+    title: 'เกมหมาป่า',
+    subtitle: 'Thai Werewolf',
+    lang: 'th',
+    description: 'Find the werewolves before they eat the village. Everyone shares one screen, with secret roles on it or on each player’s own phone.',
+    facts: ['5–16 players', 'In Thai', 'Phone or computer'],
+    url: 'games/werewolf/',
+    cover: 'covers/werewolf.jpg',
+  },
 ];
