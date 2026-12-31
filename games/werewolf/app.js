@@ -1,4 +1,4 @@
-import { emblem, house, scene } from './art.js';
+import { claws, house, loadArt, portrait, scene } from './art.js';
 import * as G from './game.js';
 import { ROLES } from './game.js';
 import { encodeQr, qrToSvg } from './qr.js';
@@ -53,7 +53,7 @@ let selected = null;
 let useHeal = false;
 let paused = state?.phase === 'night'; // After a reload, wait for a tap before the night goes on.
 let run = 0; // Goes up when the screen changes, so that old waits stop.
-let timer = { left: 0, endsAt: null };
+let timer = { left: setup.minutes * 60, endsAt: null };
 
 const saveSetup = () => store(SETUP_KEY, JSON.stringify(setup));
 const roles = () => setup.roles ?? G.recommendedRoles(setup.names.length);
@@ -150,7 +150,8 @@ const btn = (label, onclick, { main = false, disabled = false, key = label } = {
 
 /**
  * The village: one house per player.
- * view(i) may return { pick, off, badge, note }: pick makes the house a button.
+ * view(i) may return { pick, off, badge, note }: pick makes the house a button,
+ * and badge is a role whose portrait takes the place of the house.
  */
 function village(view, label) {
   const tiles = state.players.map((p, i) => {
@@ -166,7 +167,7 @@ function village(view, label) {
       'aria-label': pick ? said : null,
       'data-key': `house-${i}`,
     },
-    h('span', { class: 'art', html: house(i) + (badge ? emblem(badge, 'badge') : '') }),
+    h('span', { class: 'art', html: (badge ? portrait(badge) : house(i)) + (dead ? claws : '') }),
     h('span', { class: 'sign' }, p.name),
     note && h('span', { class: 'note' }, note));
   });
@@ -214,7 +215,7 @@ function setupScreen() {
     type: 'button', class: 'step', disabled: !ok, 'aria-label': label, 'data-key': `${role}${by}`, onclick: () => setRole(role, set[role] + by),
   }, by > 0 ? '+' : '−');
   const villagers = G.villagerCount(n, set);
-  const roleRow = (role, control) => h('li', {}, h('span', { class: 'mini', html: emblem(role) }),
+  const roleRow = (role, control) => h('li', {}, h('span', { class: 'mini', html: portrait(role) }),
     h('span', { class: 'role-text' }, h('b', {}, ROLES[role].name), h('small', {}, ROLES[role].job)), control);
   const toggle = (key, on, onclick, label) => h('button', {
     type: 'button', class: 'switch', role: 'switch', 'aria-checked': String(on), 'aria-label': label, 'data-key': key, onclick,
@@ -225,7 +226,7 @@ function setupScreen() {
 
   return [h('div', { class: 'setup' },
     h('section', { class: 'people' },
-      h('div', { class: 'say' }, h('h2', {}, 'ใครอยู่ในหมู่บ้านบ้าง'), h('p', {}, `${n} คน · ใส่ชื่อบนป้ายหน้าบ้าน เล่นได้ ${G.MIN_PLAYERS}–${G.MAX_PLAYERS} คน`)),
+      h('div', { class: 'say' }, h('h2', {}, 'ใครอยู่ในหมู่บ้านบ้าง'), h('p', {}, `${n} คน · แตะเพื่อใส่ชื่อ เล่นได้ ${G.MIN_PLAYERS}–${G.MAX_PLAYERS} คน`)),
       h('div', { class: 'homes' }, ...homes,
         n < G.MAX_PLAYERS && h('button', {
           type: 'button', class: 'tile add', 'data-key': 'add', onclick: () => {
@@ -396,7 +397,7 @@ function dayScreen() {
   const done = setup.minutes > 0 && left === 0;
   const picked = selected != null;
   const parts = screen(done ? 'หมดเวลา โหวตได้เลย' : `วันที่ ${state.night} ใครคือหมาป่า`,
-    `${aliveLine()} · นับสามแล้วชี้พร้อมกัน แตะบ้านของคนที่ถูกชี้มากที่สุด`,
+    'นับสาม ชี้พร้อมกัน แล้วแตะคนที่ถูกชี้มากสุด',
     village((i) => (state.players[i].alive ? { pick: choose(i), on: selected === i } : { badge: deadBadge(i) }), 'เลือกคนที่ถูกโหวต'), [
       picked && btn('ดูไพ่อีกครั้ง', () => cardDialog(selected)),
       btn(picked ? `โหวต ${nameOf(selected)} ออก` : 'ไม่มีใครถูกโหวตออก', () => go(G.vote(state, selected)), { main: picked, key: 'ok' }),
@@ -420,6 +421,7 @@ function overScreen() {
 function openDialog(...children) {
   $dialog.replaceChildren(...children.filter(Boolean));
   if (!$dialog.open) $dialog.showModal();
+  $dialog.scrollTop = 0; // Focus lands on the button at the end and would scroll there.
 }
 const closeButton = (label = 'ปิด') => btn(label, () => $dialog.close());
 $dialog.addEventListener('close', () => { $dialog.replaceChildren(); render(); });
@@ -466,7 +468,7 @@ $('rulesBtn').addEventListener('click', () => {
       h('li', {}, h('b', {}, 'กลางคืน'), 'วางเครื่องไว้กลางวงแล้วหลับตาทุกคน เครื่องเรียกทีละบทบาท คนที่ถูกเรียกลืมตา แตะเลือกบ้านบนจอ แล้วหลับตา'),
       h('li', {}, h('b', {}, 'กลางวัน'), 'ดูว่าใครตาย คุยกันหาหมาป่า แล้วชี้พร้อมกันเพื่อโหวตหนึ่งคนออก คนตายห้ามพูด'),
       h('li', {}, h('b', {}, 'จบเกม'), 'ชาวบ้านชนะเมื่อหมาป่าตายหมด หมาป่าชนะเมื่อเหลือจำนวนเท่ากับหรือมากกว่าคนอื่นที่เหลือ')),
-    h('ul', { class: 'role-list' }, ...G.ROLE_IDS.map((r) => h('li', {}, h('span', { class: 'mini', html: emblem(r) }),
+    h('ul', { class: 'role-list' }, ...G.ROLE_IDS.map((r) => h('li', {}, h('span', { class: 'mini', html: portrait(r) }),
       h('span', { class: 'role-text' }, h('b', {}, ROLES[r].name), h('small', {}, ROLES[r].job))))),
     h('div', { class: 'row' }, closeButton('เข้าใจแล้ว')));
 });
@@ -510,12 +512,12 @@ function fit() {
   let best = { size: 0, cols: 3 };
   for (let cols = 2; cols <= n; cols++) {
     const rows = Math.ceil(n / cols);
-    const size = Math.min((width - (cols - 1) * 8) / cols, (height - (rows - 1) * 8) / rows / 1.3, 190);
+    const size = Math.min((width - 16 - (cols - 1) * 8) / cols, (height - 14 - (rows - 1) * 8) / rows / 1.26, 210);
     if (size > best.size) best = { size, cols };
   }
   box.style.setProperty('--cols', best.cols);
-  // Notes under some houses add height that only the finished layout shows.
-  for (let size = Math.floor(best.size); ; size -= 4) {
+  // On small cards the name takes a larger share of the height, so check the finished layout.
+  for (let size = Math.floor(best.size); ; size -= 2) {
     box.style.setProperty('--tile', `${Math.max(size, 44)}px`);
     if (size <= 44 || box.scrollHeight <= box.clientHeight) return;
   }
@@ -533,5 +535,6 @@ document.addEventListener('visibilitychange', () => {
 });
 
 $('scene').innerHTML = scene;
+loadArt();
 sound.loadVoice(() => { if (!$dialog.open) enter(); });
 enter();

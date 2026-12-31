@@ -1,6 +1,6 @@
 /** Small DOM helpers shared by the game and the role page. */
 import { ROLES } from './game.js';
-import { emblem } from './art.js';
+import { portrait } from './art.js';
 
 export function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -22,7 +22,7 @@ const matesLine = (role, mates) => role === 'wolf'
 export function openCard({ role, mates }) {
   const info = ROLES[role];
   return h('div', { class: 'open-card', 'data-team': info.team },
-    h('span', { class: 'card-art', html: emblem(role) }),
+    h('span', { class: 'card-art', html: portrait(role) }),
     h('span', { class: 'role-text' }, h('b', {}, info.name), h('span', {}, info.job), matesLine(role, mates)));
 }
 
@@ -31,17 +31,15 @@ export function roleCard({ role, mates }) {
   const info = ROLES[role];
   const face = h('span', { class: 'card-face', 'aria-live': 'polite' });
   const card = h('button', { type: 'button', class: 'role-card' },
-    h('span', { class: 'card-back' }, h('span', { class: 'card-moon' }), h('b', {}, 'กดค้างไว้เพื่อดู'), h('span', {}, 'ปล่อยเมื่อไหร่ ไพ่คว่ำทันที')),
+    h('span', { class: 'card-back' }, h('b', {}, 'กดค้างไว้เพื่อดู'), h('span', {}, 'ปล่อยเมื่อไหร่ ไพ่คว่ำทันที')),
     face);
   const show = (on) => {
     if (on === card.classList.contains('open')) return;
     card.classList.toggle('open', on);
     card.dataset.team = on ? info.team : '';
     face.replaceChildren(...(on ? [
-      h('span', { class: 'card-art', html: emblem(role) }),
-      h('b', {}, info.name),
-      h('span', {}, info.job),
-      matesLine(role, mates),
+      h('span', { class: 'card-art', html: portrait(role) }),
+      h('span', { class: 'card-text' }, h('b', {}, info.name), h('span', {}, info.job), matesLine(role, mates)),
     ].filter(Boolean) : []));
   };
   card.addEventListener('pointerdown', (e) => { if (e.button === 0) { card.setPointerCapture(e.pointerId); show(true); } });

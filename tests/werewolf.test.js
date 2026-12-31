@@ -148,3 +148,12 @@ test('every spoken line has a recording, and every role has its lines', () => {
   for (const id of lines) assert.ok(existsSync(new URL(`../games/werewolf/voice/${id}.mp3`, import.meta.url)), id);
   for (const role of G.NIGHT_ORDER) assert.ok(lines.includes(role) && lines.includes(`${role}-close`), role);
 });
+
+test('every picture that the game shows exists', async () => {
+  const { house, portrait } = await import('../games/werewolf/art.js');
+  const html = [...Array(G.MAX_PLAYERS).keys()].map(house).concat(G.ROLE_IDS.map(portrait)).join('')
+    + readFileSync(new URL('../games/werewolf/styles.css', import.meta.url), 'utf8');
+  const files = new Set(html.match(/art\/[\w-]+\.webp/g));
+  assert.ok(files.size >= 20);
+  for (const file of files) assert.ok(existsSync(new URL(`../games/werewolf/${file}`, import.meta.url)), file);
+});
